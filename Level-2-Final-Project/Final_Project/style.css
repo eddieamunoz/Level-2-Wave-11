@@ -20,6 +20,14 @@
   --glow-green: rgba(29, 185, 84, 0.10);
   --header-bg: rgba(18, 18, 18, 0.7);
   --shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+
+  /* Genre chart slice colors (checked for colorblind-safety on the dark card) */
+  --series-1: #3987e5;   /* blue */
+  --series-2: #d95926;   /* orange */
+  --series-3: #199e70;   /* teal */
+  --series-4: #c98500;   /* gold */
+  --series-5: #d55181;   /* pink */
+  --series-other: #5a5a58;
 }
 
 :root[data-theme="light"] {
@@ -36,6 +44,14 @@
   --glow-green: rgba(29, 185, 84, 0.12);
   --header-bg: rgba(250, 248, 242, 0.75);
   --shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+
+  /* Same hues, adjusted for the white card */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-other: #b5b3ab;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -285,85 +301,349 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
   background: var(--bg);
 }
 
-/* ===== Dashboard ============================================================ */
+/* ===== Dashboard: page grid ================================================= */
 
-.dashboard-header {
+.dashboard {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px;
+  display: grid;          /* every section is one grid row, stacked with equal spacing */
+  gap: 32px;
+}
+
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+
+.status { margin: 0; color: var(--muted); }
+.status:empty { display: none; }   /* no empty gap when there's no message */
+
+/* ===== Dashboard: profile bar + time range switch =========================== */
+
+.profile-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 20px;
+}
+
+.profile-info {
+  display: flex;
+  align-items: center;
   gap: 16px;
 }
 
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.nav-btn {
-  background: var(--card);
+.profile-info h1 {
+  margin: 0;
   color: var(--text);
-  border: none;
-  border-radius: 999px;
-  padding: 10px 20px;
-  font-size: 1rem;
-  cursor: pointer;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  line-height: 1.2;
 }
 
-.nav-btn:hover {
-  background: var(--accent);
-  color: #000000;
-}
-
-.nav-btn.active {
-  background: var(--accent);
-  color: #000000;
-}
-
-ul {
-  list-style: none;
-  padding: 0;
-}
-
-ol {
-  padding-left: 24px;
-}
-
-li::marker {
-    color: var(--accent-text);
-}
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  padding: 12px 16px;
-  margin-bottom: 8px;
-  border-radius: 8px;
-  transition: background 0.2s, transform 0.2s;
-}
-
-.card:hover {
-  background: var(--card-hover);
-  transform: translateY(-2px);
-}
-
-.card-img {
-    height: 48px;
-    width: 48px;
-    border-radius: 4px;
-    object-fit: cover;
-    vertical-align: middle;
-    margin-right: 12px;
-}
+.profile-info h1 span { color: var(--accent-text); }
+.profile-info p { margin: 4px 0 0; }
 
 .avatar {
-  width: 120px;
-  height: 120px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   object-fit: cover;
   border: 3px solid var(--accent);
+  display: block;
 }
+
+/* Segmented control: three buttons inside one pill */
+.range-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.range-btn {
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.range-btn:hover { color: var(--accent-text); }
+
+.range-btn.active {
+  background: var(--accent);
+  color: #000000;
+}
+
+/* ===== Dashboard: VIBE card (the hero of the dashboard) ===================== */
+
+.vibe-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;   /* chart left, vibe result right */
+  gap: 40px;
+  align-items: center;
+  padding: 40px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+/* Yellow glow in the card's corner, matching the page background */
+.vibe-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 100% 0%, var(--glow-yellow), transparent 50%);
+  pointer-events: none;
+}
+
+.vibe-card > * { position: relative; }   /* keep content above the glow */
+
+.vibe-chart-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px;
+}
+
+/* The donut: a circle whose background (a conic-gradient) is set by drawGenreChart() in app.js.
+   The "hole" is a smaller circle in the card color sitting in the middle. */
+.genre-chart {
+  width: 220px;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--card-hover);
+}
+
+.genre-chart-hole {
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.genre-total {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.genre-legend {
+  flex: 1;
+  min-width: 160px;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.genre-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.95rem;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.legend-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;   /* long genre names end in "..." */
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.legend-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;   /* numbers line up */
+}
+
+.vibe-name {
+  margin: 0 0 16px;
+  color: var(--text);
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  line-height: 1.05;
+}
+
+.vibe-description {
+  margin: 0 0 16px;
+  font-size: 1.15rem;
+}
+
+/* ===== Dashboard: horizontal scrolling rows ================================= */
+
+.row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.row-header h2 { margin: 0; }
+
+.row-arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.arrow-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.arrow-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Cards sit side by side (flex) and the row scrolls sideways (overflow-x).
+   scroll-snap makes the row stop neatly on a card edge after you swipe/scroll. */
+.scroll-row {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+  margin: 0;
+  padding: 6px 4px 16px;
+}
+
+.media-card {
+  position: relative;
+  flex: 0 0 180px;            /* don't grow, don't shrink, always 180px wide */
+  scroll-snap-align: start;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: transform 0.2s, background 0.2s;
+}
+
+.media-card:hover {
+  transform: translateY(-4px);
+  background: var(--card-hover);
+}
+
+.media-card .card-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.card-img-empty { background: var(--card-hover); }
+
+.artist-card .card-img { border-radius: 50%; }   /* round artist photos */
+
+.rank {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.card-title,
+.card-subtitle {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-title { font-weight: 700; }
+
+.card-subtitle {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-transform: capitalize;
+}
+
+/* ===== Loading placeholders (skeletons) ===================================== */
+
+.skeleton-img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  background: var(--card-hover);
+}
+
+.skeleton-line {
+  height: 12px;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: var(--card-hover);
+}
+
+.skeleton-line.short { width: 60%; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.skeleton,
+.genre-chart.loading {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+/* Respect users who turned off animations in their OS settings */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .genre-chart.loading { animation: none; }
+}
+
+/* ===== Landing: "session expired" notice ===================================== */
+
+.session-message {
+  margin: 0 0 16px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--glow-yellow);
+  border: 1px solid var(--border);
+}
+
+.session-message:empty { display: none; }
 
 /* ===== Forms (dashboard contact + landing pop-up) =========================== */
 
@@ -421,25 +701,19 @@ form button:hover {
   transform: scale(1.04);
 }
 
-.nav-btn,
 .login-btn,
 form button {
   transition: background 0.2s, color 0.2s, transform 0.1s;
 }
 
-.nav-btn:focus-visible,
 .login-btn:focus-visible,
+.range-btn:focus-visible,
+.arrow-btn:focus-visible,
 .ghost-btn:focus-visible,
 .theme-toggle:focus-visible,
 form button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
-}
-
-#imgUrl {
-  overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: 0.85rem;
 }
 
 /* ===== Tablet: stack the hero (text on top, screenshot below) ================ */
@@ -455,6 +729,15 @@ form button:focus-visible {
   .hero-text { order: -1; }   /* move text above the screenshot */
 
   .site-header { padding: 12px 20px; }
+
+  /* Dashboard: Vibe card stacks - chart on top, vibe text below */
+  .dashboard { padding: 20px; gap: 24px; }
+
+  .vibe-card {
+    grid-template-columns: 1fr;
+    padding: 24px;
+    gap: 24px;
+  }
 }
 
 /* ===== Phone ================================================================ */
@@ -475,16 +758,18 @@ form button:focus-visible {
 
   .header-left { gap: 10px; }
 
-  nav {
-    flex-direction: column;
-  }
+  /* Dashboard header has 4 items, so show only the logo icon (not the word) on phones */
+  .dashboard-page .logo > span { display: none; }
 
-  .nav-btn {
-    width: 100%;
-  }
+  /* Range switch stretches full width, buttons share the space equally */
+  .range-toggle { width: 100%; }
+  .range-btn { flex: 1; padding: 8px 4px; }
 
-  .avatar {
-    width: 90px;
-    height: 90px;
-  }
+  .genre-chart { width: 180px; margin: 0 auto; }
+  .vibe-chart-area { justify-content: center; }
+
+  /* Phones scroll rows by swiping, so the arrow buttons aren't needed */
+  .row-arrows { display: none; }
+
+  .media-card { flex-basis: 150px; }
 }

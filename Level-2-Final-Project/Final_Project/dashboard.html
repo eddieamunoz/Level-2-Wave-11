@@ -3,74 +3,117 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>My Spotify Profile</title>
+        <title>SpotiStats | Dashboard</title>
         <script src="theme.js"></script>
         <link rel="stylesheet" href="style.css">
     </head>
-    <body>
-        <div class="container">
-        <div class="dashboard-header">
-            <h1>Your Dashboard</h1>
-            <button type="button" class="theme-toggle" role="switch" aria-checked="true" aria-label="Dark mode">
-                <span class="theme-icon" aria-hidden="true">☀</span>
-                <span class="theme-icon" aria-hidden="true">☾</span>
-                <span class="theme-toggle-knob"></span>
-            </button>
-        </div>
-        <nav>
-            <button class="nav-btn active" data-section="profile">Profile</button>
-            <button class="nav-btn" data-section="tracks">Tracks</button>
-            <button class="nav-btn" data-section="artists">Artists</button>
-            <button class="nav-btn" data-section="contact">Contact</button>
-        </nav>
-        <p id="status">View your stats here!</p>
-        
-        <section id="profile" class="page-section">
-            <h2>Hey there <span id="displayName"></span>!</h2>
-            <div id="avatar"></div>
-        <ul>
-            <li>User ID: <span id="userId"></span></li>
-            <li>Email: <span id="email"></span></li>
-            <li>Profile Image: <span id="imgUrl"></span></li>
-        </ul>
-        </section>
-        <section id="tracks" class="page-section hidden">
-            <h2>Top Tracks</h2>
-                <div class="range-toggle" data-type="tracks">
-                    <button class="range-btn" data-range="short_term">4 Weeks</button>
-                    <button class="range-btn active" data-range="medium_term">6 Months</button>
-                    <button class="range-btn" data-range="long_term">All Time</button>
-                </div>
-            <ol id="tracks-list"></ol>
-        </section>
-
-        <section id="artists" class="page-section hidden">
-            <h2>Top Artists</h2>
-            <div class="range-toggle" data-type="artists">
-                <button class="range-btn" data-range="short_term">4 Weeks</button>
-                <button class="range-btn active" data-range="medium_term">6 Months</button>
-                <button class="range-btn" data-range="long_term">All Time</button>
+    <body class="dashboard-page">
+        <!-- Same nav bar style as the landing page -->
+        <header class="site-header">
+            <div class="header-left">
+                <a href="index.html" class="logo">
+                    <img src="assets/logo-placeholder.svg" alt="" width="36" height="36">
+                    <span>Spoti<span class="logo-accent">Stats</span></span>
+                </a>
+                <button type="button" id="feedback-btn" class="ghost-btn">Feedback</button>
             </div>
-            <ol id="artists-list"></ol>
-        </section>
+            <div class="header-right">
+                <button type="button" class="theme-toggle" role="switch" aria-checked="true" aria-label="Dark mode">
+                    <span class="theme-icon" aria-hidden="true">☀</span>
+                    <span class="theme-icon" aria-hidden="true">☾</span>
+                    <span class="theme-toggle-knob"></span>
+                </button>
+                <button type="button" id="logout-btn" class="ghost-btn">Log out</button>
+            </div>
+        </header>
 
-        <section id="contact" class="page-section hidden">
-        <h2>Contact to Submit Feedback</h2>
-        <form id="contact-form" novalidate>
-            <label for="contact-name">Name</label>
-            <input type="text" id="contact-name">
+        <main class="dashboard">
+            <!-- Profile + one time-range switch that updates the whole page -->
+            <section class="profile-bar">
+                <div class="profile-info">
+                    <div id="avatar" class="avatar-slot"></div>
+                    <div>
+                        <h1>Hey there, <span id="displayName">friend</span>!</h1>
+                        <p id="email" class="muted"></p>
+                    </div>
+                </div>
 
-            <label for="contact-email">Email</label>
-            <input type="email" id="contact-email">
+                <div class="range-toggle" role="group" aria-label="Time range">
+                    <button type="button" class="range-btn" data-range="short_term">4 Weeks</button>
+                    <button type="button" class="range-btn active" data-range="medium_term">6 Months</button>
+                    <button type="button" class="range-btn" data-range="long_term">All Time</button>
+                </div>
+            </section>
 
-            <label for="contact-message">Message</label>
-            <textarea id="contact-message" rows="4"></textarea>
+            <p id="status" class="status" role="status"></p>
 
-            <button type="submit">Send</button>
-            <p id="contact-feedback"></p>
-        </form>
-        </section>
-        </div>
+            <!-- VIBE: the biggest thing on the page. Genre donut chart left, vibe result right -->
+            <section class="vibe-card" aria-labelledby="vibe-heading">
+                <div class="vibe-chart-area">
+                    <div id="genre-chart" class="genre-chart loading" role="img" aria-label="Genre breakdown chart">
+                        <div class="genre-chart-hole">
+                            <span id="genre-total" class="genre-total">–</span>
+                            <span class="muted">genres</span>
+                        </div>
+                    </div>
+                    <!-- The legend lists every slice with its % so the chart never relies on color alone -->
+                    <ul id="genre-legend" class="genre-legend"></ul>
+                </div>
+
+                <div class="vibe-result">
+                    <p class="eyebrow" id="vibe-heading">Your Vibe</p>
+                    <h2 id="vibe-name" class="vibe-name">Reading your vibe...</h2>
+                    <p id="vibe-description" class="vibe-description"></p>
+                    <p class="muted small">Based on the genres of your top 50 artists.</p>
+                </div>
+            </section>
+
+            <!-- Horizontal scrolling rows -->
+            <section class="row-section">
+                <div class="row-header">
+                    <h2>Top Tracks</h2>
+                    <div class="row-arrows">
+                        <button type="button" class="arrow-btn" data-target="tracks-list" data-direction="-1" aria-label="Scroll tracks left">‹</button>
+                        <button type="button" class="arrow-btn" data-target="tracks-list" data-direction="1" aria-label="Scroll tracks right">›</button>
+                    </div>
+                </div>
+                <ol id="tracks-list" class="scroll-row"></ol>
+            </section>
+
+            <section class="row-section">
+                <div class="row-header">
+                    <h2>Top Artists</h2>
+                    <div class="row-arrows">
+                        <button type="button" class="arrow-btn" data-target="artists-list" data-direction="-1" aria-label="Scroll artists left">‹</button>
+                        <button type="button" class="arrow-btn" data-target="artists-list" data-direction="1" aria-label="Scroll artists right">›</button>
+                    </div>
+                </div>
+                <ol id="artists-list" class="scroll-row"></ol>
+            </section>
+        </main>
+
+        <!-- Same feedback pop-up as the landing page (replaces the old Contact tab) -->
+        <dialog id="feedback-dialog" class="feedback-dialog">
+          <div class="dialog-body">
+            <div class="dialog-header">
+                <h2>Send Feedback</h2>
+                <button type="button" id="close-feedback" class="close-btn" aria-label="Close feedback form">&times;</button>
+            </div>
+            <form id="contact-form" novalidate>
+                <label for="contact-name">Name</label>
+                <input type="text" id="contact-name">
+
+                <label for="contact-email">Email</label>
+                <input type="email" id="contact-email">
+
+                <label for="contact-message">Message</label>
+                <textarea id="contact-message" rows="4"></textarea>
+
+                <button type="submit">Send</button>
+                <p id="contact-feedback"></p>
+            </form>
+          </div>
+        </dialog>
 
         <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
         <script src="app.js" defer></script>

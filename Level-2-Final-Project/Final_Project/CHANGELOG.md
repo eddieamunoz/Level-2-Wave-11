@@ -103,3 +103,111 @@ A simple SVG: a green circle with three equalizer bars, one of them yellow to ma
 ### Not changed yet
 - The range-toggle bug in `setUpRangeToggle()` (from before this redesign) is still there.
 - `.range-btn` has no CSS yet, so the 4 Weeks / 6 Months / All Time buttons use the browser's default style.
+
+---
+
+## 2026-12-01 (part 2): Dashboard redesign, Vibe feature, log out, expired logins, loading placeholders
+
+### Files touched
+| File | Status |
+|---|---|
+| `dashboard.html` | Rewritten |
+| `app.js` | Dashboard section rewritten (login, callback, contact form and theme code unchanged) |
+| `style.css` | Dashboard section replaced, chart colors added, phone/tablet rules updated |
+| `index.html` | Added the "session expired" message |
+
+### New dashboard layout
+From top to bottom, everything on one page:
+1. **Nav bar**: same as the landing page (logo, Feedback, theme toggle) plus **Log out**.
+2. **Profile bar**: avatar, "Hey there, name!", email, and **one time-range switch** (4 Weeks / 6 Months / All Time) that updates the whole page.
+3. **Vibe card**: the biggest thing on the page. Genre donut chart on the left, your vibe on the right.
+4. **Top Tracks** row and **Top Artists** row, scrolling left to right.
+
+**How it works:** `.dashboard` is a CSS Grid with `gap: 32px`, so every section is evenly spaced. The Vibe card is its own 2-column grid (`grid-template-columns: 1fr 1fr`) that becomes 1 column on tablets and phones.
+
+**Removed:**
+- The Profile / Tracks / Artists / Contact **tabs**, along with `showSection()`, `setUpNav()` and the `.nav-btn` styles. Everything is on one page now.
+- **Contact** moved into the same Feedback pop-up as the landing page. It's the same `<dialog>` and the same form functions.
+- **User ID and profile image URL** were removed from the profile; they weren't useful to a visitor.
+
+---
+
+### The Vibe feature (`app.js`, Vibe section)
+**What:** reads the genres of your top 50 artists, draws the top 5 genres as a donut chart, and gives you a "vibe" name and description.
+
+**How it works, step by step:**
+1. `loadArtists()` now asks Spotify for **50** artists instead of 10, which gives the genre count more data. The first 10 (`artists.slice(0, 10)`) still fill the Top Artists row.
+2. **`countGenres(artists)`** loops over every artist's `genres` array and counts them into an object: `{ "indie pop": 7, "emo": 3, ... }`.
+3. **`findVibeForGenre(genre)`** checks the genre against the `VIBES` list. Each vibe has `keywords`; `.find()` returns the **first** vibe where `.some()` keyword appears inside the genre name.
+   - **Order matters.** `"pop"` is in so many genre names ("pop punk", "indie pop", "k-pop") that Main Character is checked **last**. Indie Dreamer comes before Headbanger so "indie rock" counts as indie.
+4. **`pickVibe(genreCounts)`** adds up a score per vibe, and the highest score wins. If no genre matches any keyword, you get the fallback vibe, **Genre Explorer**.
+5. **`getTopGenres(counts, 5)`** sorts the genres by count, keeps the top 5, and combines the rest into one **"Other"** slice.
+
+**The donut chart, with no chart library:**
+- `drawGenreChart()` builds a CSS **`conic-gradient`**, which lays out colors around a circle like pizza slices. Each genre gets a start % and end %, based on its share of the total.
+- A thin strip of the card color between slices makes the gaps.
+- The "hole" is a smaller circle in the middle (`.genre-chart-hole`) that shows how many different genres you have.
+
+**The colors:**
+- The slice colors are CSS variables (`--series-1` to `--series-5`), with separate light and dark values.
+- They were run through a colorblind-safety checker (it compares how different each pair of neighboring colors looks to people with color blindness).
+- The legend shows each genre's **name and %**, so nobody has to rely on color alone. The chart's `aria-label` reads the same info to screen readers.
+
+**What the % means:** it's the share of all genre *tags*, not of artists. An artist with 3 genres adds 3 tags.
+
+**If Spotify sends no genres:** it shows "Vibe unavailable" with an explanation, so the page doesn't break.
+
+**How to explain it:** "I count every genre from your top 50 artists, match each genre to a vibe by keywords, and the vibe with the most matches wins. The chart is one div with a conic-gradient background built in JavaScript."
+
+---
+
+### Scrolling rows (`dashboard.html`, `style.css`, `setUpScrollArrows()`)
+**What:** Top Tracks and Top Artists cards sit side by side in one row that scrolls left and right. Each card has a rank badge (#1, #2...), the image, a title and a subtitle. Artist photos are round, and an artist's subtitle is their first genre.
+
+**How it works:**
+- `.scroll-row` is `display: flex` with `overflow-x: auto`, so the cards stay in one line and the row scrolls.
+- `scroll-snap-type: x mandatory` and `scroll-snap-align: start` make the row stop neatly on a card edge.
+- Each card is `flex: 0 0 180px`, meaning it never grows or shrinks.
+- The **‹ ›** buttons call `row.scrollBy({ left: ±80% of the row width, behavior: "smooth" })`. Their `data-target` says which row to move, and `data-direction` is -1 or 1. They're hidden on phones, where you swipe instead.
+- `createTrackCard` and `createArtistCard` now both use one shared **`createMediaCard(rank, imageUrl, title, subtitle)`**, so the card layout is written once.
+- `loadList` now also passes each item's `index` so the cards can show their rank.
+
+---
+
+### One time-range switch (`setUpRangeToggle()`), and the old bug
+Clicking a range reloads tracks, artists **and** the vibe for that range, and moves the green highlight.
+
+**The old bug, for your explanation:** the old version had these lines inside the click handler:
+```js
+rangeButtons.parentElement.querySelectorAll(".range-btn").forEach((btn) => {
+  btn.classList.toggle("active", btn === rangeButtons);
+```
+`rangeButtons` is the **NodeList of all buttons**, not the one clicked (that's `rangeBtn`).
+- A NodeList has no `parentElement`, so it's `undefined`, and calling `.querySelectorAll` on it throws a **TypeError**.
+- The data still reloaded (that code ran first), but the highlight never moved.
+- Even without the crash, `btn === rangeButtons` is never true, because a button is never equal to the whole list.
+
+**The fix** compares each button with `rangeBtn`, the one that was clicked: `btn.classList.toggle("active", btn === rangeBtn)`.
+
+---
+
+### Log out (`logout()`)
+Removes `access-token` and `code-verifier` from localStorage and sends the user to `index.html`.
+
+### Expired login handling (`handleApiError()`)
+Every catch block on the dashboard now calls `handleApiError(error, message)`:
+- **401** (token expired or invalid): clears the token and redirects to `index.html?expired=true`. The landing page reads that URL parameter in `showExpiredMessage()` and shows "Your Spotify session expired..."
+- **429** (rate limited, which is what blocked you for 24 hours): shows a "too many requests, wait a bit" message.
+- Anything else shows the normal error message.
+
+**How it works:** when a request fails, axios puts the HTTP status code on `error.response.status`.
+
+### Loading placeholders (skeletons)
+- `showSkeletons(containerId, count)` fills a row with grey placeholder cards while data loads.
+- The donut gets a `.loading` class while it waits.
+- Both pulse with a CSS `@keyframes` animation. The animation turns off for users who chose "reduce motion" in their system settings (`prefers-reduced-motion`).
+- `innerHTML` is OK here because the HTML is a fixed string, with no data from Spotify or the user.
+
+### Tested
+- Ran in a simulated browser (jsdom) with fake Spotify data in three cases: normal data, artists with no genres, and an expired token. Each case behaved as described above.
+- Still needs a real check with your Spotify account. In particular, check whether Spotify sends genres for your artists. `console.log(artists)` is still in `loadArtists()` so you can check.
