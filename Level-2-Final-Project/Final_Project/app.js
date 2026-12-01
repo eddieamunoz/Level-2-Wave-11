@@ -77,7 +77,7 @@ async function handleCallback() {
   }
     catch (error) {
       const status = document.querySelector("p");
-      status.textContent = "error loading page."
+      status.textContent = "Something went wrong logging in. Go back and try again."
       console.log(error);
   }
 } 
@@ -86,6 +86,9 @@ async function handleCallback() {
 const callbackCode = new URLSearchParams(window.location.search).get("code");
 if (callbackCode) {
   handleCallback();
+} else if (window.location.pathname.includes("callback")) {
+  const status = document.querySelector("p");
+  status.innerHTML = 'Login was cancelled. <a href="index.html">Go back home</a>';
 }
 
 // Dashboard: profile, login status and errors -------------------------------------------------------
@@ -621,7 +624,7 @@ function contactSubmit(event){
     feedback.textContent = error;
   } else {
     saveMessages({name,email,message, date: new Date().toLocaleString() })
-    feedback.textContent = "Successfully Submitted feedback!";
+    feedback.textContent = "Thanks! Your feedback was submitted.";
     event.target.reset();
   }
 
