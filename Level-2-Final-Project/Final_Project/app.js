@@ -19,7 +19,13 @@ async function generateCodeChallenge(codeVerifier) {
     .replace(/\//g, "_");
 }
 
-const redirectUri = window.location.origin + "/callback.html"
+// One place for the Spotify app settings, used by both login and callback.
+// window.location.origin is "https://spotistatss.netlify.app" on Netlify and
+// "http://127.0.0.1:5500" on Live Server, so the same code works in both places
+// (each address must be listed as a Redirect URI in the Spotify Developer Dashboard).
+const CLIENT_ID = "de8f112a225c42a38af653787a649cb3";
+const REDIRECT_URI = window.location.origin + "/callback.html";
+const SCOPES = "user-read-private user-read-email user-top-read user-read-recently-played";
 
 async function handleLogin() {
     const verifier = generateCodeVerifier(64);
@@ -27,10 +33,10 @@ async function handleLogin() {
     const challenge = await generateCodeChallenge(verifier);
 
     const url = "https://accounts.spotify.com/authorize" +
-  "?client_id=" + "de8f112a225c42a38af653787a649cb3" +
-  "&redirect_uri=" + encodeURIComponent("https://spotistatss.netlify.app/callback.html") +
+  "?client_id=" + CLIENT_ID +
+  "&redirect_uri=" + encodeURIComponent(REDIRECT_URI) +
   "&response_type=code" +
-  "&scope=" + encodeURIComponent("user-read-private user-read-email user-top-read user-read-recently-played") +
+  "&scope=" + encodeURIComponent(SCOPES) +
   "&code_challenge_method=S256" +
   "&code_challenge=" + challenge;
 
@@ -45,28 +51,6 @@ loginButtons.forEach((btn) => {
   btn.addEventListener("click", handleLogin);
 });
 
-// Objects for API Usage ----------------------------------------------------------------
-
-// const tracks = {
-//   id: "abc123",
-//   name: "Song Title",
-//   artist: "Artist Name",
-//   albumArt: "https://...",
-//   spotifyUrl: "https://open.spotify.com/tracks"
-// }
-
-// const artist = {
-//   id: "xyz789",
-//   name: "Artist Name",
-//   image: "https://",
-//   genres: ["indie pop", "bedroom pop"]
-// }
-
-// const album = {
-//     id: "fghjk",
-//     albumName: "ALbum Name",
-//     albumArt: "https://"
-// }
 // Callback page functions ----------------------------------------------------
 
 async function handleCallback() {
@@ -76,17 +60,18 @@ async function handleCallback() {
     const newParams = new URLSearchParams({
       grant_type: "authorization_code",
       code,
-      redirect_uri: "https://spotistatss.netlify.app/callback.html",
-      client_id: "de8f112a225c42a38af653787a649cb3",
+      redirect_uri: REDIRECT_URI,
+      client_id: CLIENT_ID,
       code_verifier: verifier
     });
 
     const res = await axios.post("https://accounts.spotify.com/api/token", newParams,
       {headers: {"Content-Type": "application/x-www-form-urlencoded"}}
     );
-    console.log(res.data);
+    // (removed console.log(res.data) - it printed the access token in the console)
     const accessToken = res.data.access_token;
     localStorage.setItem("access-token", accessToken);
+    localStorage.removeItem("code-verifier"); // only needed once, for this exchange
 
     window.location.href = "dashboard.html";
   }
@@ -102,19 +87,6 @@ const callbackCode = new URLSearchParams(window.location.search).get("code");
 if (callbackCode) {
   handleCallback();
 }
-
-
-
-
-
-
-// const mockProfile = {
-//   display_name: "Test User",
-//   id: "testuser123",
-//   email: "test@example.com",
-//   images: [{ url: "https://placehold.co/200x200" }],
-//   external_urls: { spotify: "https://open.spotify.com/user/testuser123" },
-// };
 
 // Dashboard: profile, login status and errors -------------------------------------------------------
 
@@ -585,7 +557,7 @@ function setUpScrollArrows() {
   });
 }
 
-function intializeDashboard() {
+function initializeDashboard() {
   if (document.querySelector(".dashboard")) {
     loadSpotifyEmbedScript();
     loadProfile();
@@ -599,7 +571,7 @@ function intializeDashboard() {
 }
 
 // Contact Form functions -----------------------------------------------------------------------------------------
-function getMesaages() {
+function getMessages() {
   const saved = localStorage.getItem("contact-messages")
   if (saved === null) {
     return [];
@@ -609,7 +581,7 @@ function getMesaages() {
 }
 
 function saveMessages(message) {
-  const messages = getMesaages();
+  const messages = getMessages();
   messages.push(message);
   localStorage.setItem("contact-messages", JSON.stringify(messages));
 }
@@ -734,4 +706,4 @@ function showExpiredMessage() {
 setUpThemeToggle();
 initializeFeedback();
 showExpiredMessage();
-intializeDashboard();
+initializeDashboard();

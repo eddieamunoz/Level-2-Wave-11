@@ -311,3 +311,45 @@ Spotify's February 2026 Web API changes for **Development Mode** apps:
 - Ran in the simulated browser (jsdom) with a fake Spotify player script in four cases: normal; no recent streams (player starts on top track #1); old login without the new permission (403 → "log out and back in" message); and Spotify's script loading late.
 - ▶ on tracks, albums and artists loads the right URI and plays.
 - Still needs a real check: actual audio playback can only be tested in your browser.
+
+---
+
+## 2026-12-01 (part 5): New demo screenshot + cleanup before sharing
+
+### Files touched
+| File | Status |
+|---|---|
+| `index.html` | New screenshot, page description, tab icon |
+| `dashboard.html`, `callback.html` | Tab icon, pinned axios version |
+| `app.js` | Login settings in one place, token no longer logged, dead code and typos removed |
+| `style.css` | Screenshot crop removed, dark scrollbars, unused rule removed |
+
+Also in this commit: your own edits to `index.html` (new tagline, "Top Albums" pill, "Get Started" button, and the removed "never sees your password" note).
+
+### Screenshot
+- The hero now shows `Screenshots/Spotistats_Demo2.png`.
+- That screenshot has no browser address bar, so the old zoom-and-crop trick (`transform: scale(1.12)`, fixed `4 / 3` frame) was removed. The image now shows at its natural shape (`width: 100%; height: auto`).
+
+### Dark scrollbars
+- **The problem:** the scrolling rows had bright white scrollbars on the dark theme.
+- **The fix:**
+  - `color-scheme: dark` (and `light` in light mode) tells the browser to draw its own scrollbars and form controls in matching colors.
+  - `scrollbar-width: thin` and `scrollbar-color` make the row scrollbars slim and gray.
+
+### Page description and tab icon
+- Added a `<meta name="description">` (the summary search engines show) and a tab icon (`<link rel="icon">`) using the logo.
+
+### Code cleanup (`app.js`)
+- **Security: removed `console.log(res.data)` in `handleCallback()`.** It printed the user's access token in the browser console.
+- `code-verifier` is now deleted from localStorage right after the login exchange, since it's only needed once.
+- **Login settings in one place:**
+  - The client ID and the redirect URI were each typed out twice, and the redirect was hardcoded to the Netlify address.
+  - They're now constants at the top (`CLIENT_ID`, `REDIRECT_URI`, `SCOPES`).
+  - `REDIRECT_URI` uses `window.location.origin`. On Netlify it's the same address as before. On Live Server it becomes `http://127.0.0.1:5500/callback.html`, so local testing works too, as long as that address is also listed in the Spotify Developer Dashboard.
+  - This replaced the old `redirectUri` variable, which was never used.
+- Removed the commented-out example objects (`tracks`, `artist`, `album`, `mockProfile`).
+- Fixed typos in function names: `intializeDashboard` → `initializeDashboard`, `getMesaages` → `getMessages`.
+
+### Other
+- **Pinned axios** to `axios@1.7.9` in the CDN link. Without a version, the link always loads the newest axios, and a future major release could break the site without any change on your side.
+- Removed the unused `.hero-note` CSS. It became unused when you removed that note from `index.html`.
