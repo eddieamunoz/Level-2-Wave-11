@@ -28,7 +28,7 @@
         </header>
 
         <main class="dashboard">
-            <!-- Profile + one time-range switch that updates the whole page -->
+            <!-- Profile -->
             <section class="profile-bar">
                 <div class="profile-info">
                     <div id="avatar" class="avatar-slot"></div>
@@ -37,7 +37,28 @@
                         <p id="email" class="muted"></p>
                     </div>
                 </div>
+            </section>
 
+            <p id="status" class="status" role="status"></p>
+
+            <!-- BIGGEST CARD: recently played on the left, Spotify embedded player on the right -->
+            <section class="listening-card">
+                <div class="recent-panel">
+                    <h2>Recently Played</h2>
+                    <ol id="recent-list" class="recent-list"></ol>
+                </div>
+
+                <div class="player-panel">
+                    <p class="eyebrow">Now Playing</p>
+                    <!-- Spotify's iFrame API REPLACES this div with its player -->
+                    <div id="embed-player" class="embed-placeholder">Loading player...</div>
+                    <p class="muted small">Log in to Spotify in this browser to hear full songs.</p>
+                </div>
+            </section>
+
+            <!-- One time-range switch for all three panels below -->
+            <section class="range-bar">
+                <h2>Your Top Stats</h2>
                 <div class="range-toggle" role="group" aria-label="Time range">
                     <button type="button" class="range-btn" data-range="short_term">4 Weeks</button>
                     <button type="button" class="range-btn active" data-range="medium_term">6 Months</button>
@@ -45,33 +66,12 @@
                 </div>
             </section>
 
-            <p id="status" class="status" role="status"></p>
-
-            <!-- VIBE: the biggest thing on the page. Genre donut chart left, vibe result right -->
-            <section class="vibe-card" aria-labelledby="vibe-heading">
-                <div class="vibe-chart-area">
-                    <div id="genre-chart" class="genre-chart loading" role="img" aria-label="Genre breakdown chart">
-                        <div class="genre-chart-hole">
-                            <span id="genre-total" class="genre-total">–</span>
-                            <span class="muted">genres</span>
-                        </div>
-                    </div>
-                    <!-- The legend lists every slice with its % so the chart never relies on color alone -->
-                    <ul id="genre-legend" class="genre-legend"></ul>
-                </div>
-
-                <div class="vibe-result">
-                    <p class="eyebrow" id="vibe-heading">Your Vibe</p>
-                    <h2 id="vibe-name" class="vibe-name">Reading your vibe...</h2>
-                    <p id="vibe-description" class="vibe-description"></p>
-                    <p class="muted small">Based on the genres of your top 50 artists.</p>
-                </div>
-            </section>
-
-            <!-- Horizontal scrolling rows -->
+            <!-- Each list is its own panel. Only the row INSIDE a panel scrolls sideways, never the page. -->
             <section class="row-section">
                 <div class="row-header">
-                    <h2>Top Tracks</h2>
+                    <div>
+                        <h2>Top Tracks</h2>
+                    </div>
                     <div class="row-arrows">
                         <button type="button" class="arrow-btn" data-target="tracks-list" data-direction="-1" aria-label="Scroll tracks left">‹</button>
                         <button type="button" class="arrow-btn" data-target="tracks-list" data-direction="1" aria-label="Scroll tracks right">›</button>
@@ -82,7 +82,9 @@
 
             <section class="row-section">
                 <div class="row-header">
-                    <h2>Top Artists</h2>
+                    <div>
+                        <h2>Top Artists</h2>
+                    </div>
                     <div class="row-arrows">
                         <button type="button" class="arrow-btn" data-target="artists-list" data-direction="-1" aria-label="Scroll artists left">‹</button>
                         <button type="button" class="arrow-btn" data-target="artists-list" data-direction="1" aria-label="Scroll artists right">›</button>
@@ -90,6 +92,21 @@
                 </div>
                 <ol id="artists-list" class="scroll-row"></ol>
             </section>
+
+            <section class="row-section">
+                <div class="row-header">
+                    <div>
+                        <h2>Top Albums</h2>
+                        <p class="muted small">Albums that show up most in your top 50 tracks</p>
+                    </div>
+                    <div class="row-arrows">
+                        <button type="button" class="arrow-btn" data-target="albums-list" data-direction="-1" aria-label="Scroll albums left">‹</button>
+                        <button type="button" class="arrow-btn" data-target="albums-list" data-direction="1" aria-label="Scroll albums right">›</button>
+                    </div>
+                </div>
+                <ol id="albums-list" class="scroll-row"></ol>
+            </section>
+
         </main>
 
         <!-- Same feedback pop-up as the landing page (replaces the old Contact tab) -->

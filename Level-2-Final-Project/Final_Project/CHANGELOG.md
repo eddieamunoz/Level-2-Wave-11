@@ -211,3 +211,103 @@ Every catch block on the dashboard now calls `handleApiError(error, message)`:
 ### Tested
 - Ran in a simulated browser (jsdom) with fake Spotify data in three cases: normal data, artists with no genres, and an expired token. Each case behaved as described above.
 - Still needs a real check with your Spotify account. In particular, check whether Spotify sends genres for your artists. `console.log(artists)` is still in `loadArtists()` so you can check.
+
+---
+
+## 2026-12-01 (part 3): Layout fixes, uniform cards, Top Albums
+
+### Files touched
+| File | Status |
+|---|---|
+| `style.css` | Grid overflow fix, panel styling, smaller uniform cards |
+| `dashboard.html` | Rows wrapped as panels, new Top Albums panel |
+| `app.js` | `getTopAlbums()`, `createAlbumCard()`, `loadTracks()` now fetches 50 |
+
+### Bug: the whole page scrolled sideways
+**Cause:** not a missing media query. It was a CSS Grid default. A grid column's minimum width is `auto`, meaning "at least as wide as my widest content." The scrolling row of cards is very wide (10 cards × 196px), so the grid column stretched to fit it. That made the whole page, including the Vibe card, wider than the screen.
+
+**Fix:** `.dashboard { grid-template-columns: minmax(0, 1fr); }` lets the column shrink to the screen width, and `min-width: 0` on `.row-section` does the same for each panel. Now the panel fits the page and only the row *inside* it scrolls. The Vibe card's two columns got the same `minmax(0, 1fr)` fix.
+
+**How to explain it:** "Grid and flex items won't shrink smaller than their content by default. `minmax(0, 1fr)` / `min-width: 0` tells them they're allowed to, so the overflow happens inside the row instead of on the page."
+
+**Why media queries didn't help:** a media query only *switches styles* at a screen width. This problem happened at every width, so the fix had to be in how the grid sizes its column.
+
+### Cards: smaller, all the same size
+- Cards went from 180px to **140px** wide (120px on phones), with less padding and smaller text.
+- **Why they can't differ in size now:**
+  - every card has a fixed width (`flex: 0 0 140px; width: 140px`)
+  - the image box is always square (`aspect-ratio: 1 / 1`) and `object-fit: cover` crops any non-square artist photo instead of stretching the card
+  - the title and subtitle are always a single line (`white-space: nowrap` + `text-overflow: ellipsis`)
+- Each list (Tracks, Artists, Albums) now sits in its own rounded **panel** (`.row-section`), and the cards inside use the page color so they stand out.
+
+### New: Top Albums
+Spotify has no "top albums" endpoint, so it's worked out from your top tracks:
+1. `loadTracks()` now fetches **50** tracks. The first 10 still fill Top Tracks.
+2. **`getTopAlbums(tracks, 10)`** groups the tracks by `track.album.id` and counts how many of your top 50 are on each album. The album with the most tracks ranks highest. If two albums tie, the one with the higher-ranked track wins (`bestRank`).
+3. **`createAlbumCard()`** shows the album art, name, and "Artist · 3 top tracks".
+
+**How to explain it:** "I group the top 50 tracks by album and count them. The album with the most of your favorite songs is your #1 album."
+
+### Notes
+- **`[Violation] Permissions policy violation: unload is not allowed`:** this doesn't come from SpotiStats; there's no `unload` anywhere in our code. Chrome prints it when *some other* script (usually a browser extension, sometimes a third-party script) tries to use the old `unload` event on a page that doesn't allow it. It's harmless. To confirm, open the site in an Incognito window with extensions off; it should disappear.
+- **Vibe and genres:** see the next entry, once the data source is decided.
+
+---
+
+## 2026-12-01 (part 4): Vibe removed; Recently Played + embedded player; ▶ on every card
+
+### Files touched
+| File | Status |
+|---|---|
+| `dashboard.html` | Vibe card removed; new listening card + range bar |
+| `app.js` | Vibe code removed; recently played, embedded player, play buttons, new login permission |
+| `style.css` | Vibe/chart styles and chart colors removed; listening card, play button, range bar added |
+
+### Why Vibe was removed
+Spotify's February 2026 Web API changes for **Development Mode** apps:
+- The [Top Items reference](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks) marks the artist `genres` field as **Deprecated**.
+- Developers report that it no longer comes back at all for Development Mode apps.
+- Without genres there's nothing to count, so we removed the feature rather than show an empty card.
+
+**Removed:**
+- `countGenres`, `findVibeForGenre`, `pickVibe`, `getTopGenres`, the chart/legend functions and the `VIBES` list
+- the Vibe HTML and CSS, and the `--series-*` chart colors
+- `loadArtists()` went back to fetching 10 artists (50 were only needed for the genre count)
+- the artist card subtitle is now just "Artist"
+- the debug `console.log(artists)` line
+
+### New layout (top to bottom)
+1. Profile ("Hey there, name!")
+2. **Listening card (the biggest card):** Recently Played on the left, Spotify's player on the right. On tablets and phones the player moves on top.
+3. **Range bar:** "Your Top Stats" + the 4 Weeks / 6 Months / All Time switch. It moved down here because it only affects the three panels below; recent streams don't have a time range.
+4. Top Tracks, Top Artists and Top Albums panels
+
+### Recently Played (`loadRecentlyPlayed()`)
+- Calls `GET /me/player/recently-played?limit=20`, which returns `{ items: [ { track, played_at } ] }`.
+- Each row shows small album art, the song, the artist, **how long ago** you played it (`timeAgo()` turns the timestamp into "12 min ago", "3 hr ago" or "2 days ago"), and a ▶ button.
+- The list is as tall as the player (352px) and scrolls up and down inside itself.
+- **New permission:** this endpoint needs the `user-read-recently-played` scope, which was added to the scope list in `handleLogin()`. Logins from before this change don't have it, so Spotify answers **403 Forbidden**, and the card says "Log out and log back in to see your recent streams." Logging in again makes Spotify ask the user to approve the new permission.
+
+### The embedded player (Spotify iFrame API)
+**What:** Spotify's official player, embedded on the page. No extra permissions or Premium checks in our code; Spotify handles playback. Listeners who are logged in to Spotify in the same browser hear full songs. Spotify's docs don't say what logged-out listeners get, so they may only hear previews.
+
+**How it works:**
+1. `loadSpotifyEmbedScript()` first defines `window.onSpotifyIframeApiReady`, **then** adds Spotify's `<script>`. When the script loads, it calls that function by name. Defining it first guarantees it exists. If we put the script tag in the HTML, it could load before `app.js` and find no function to call.
+2. **Two things must both be ready** before the player can be created: Spotify's script, and a song to start on. Whichever finishes second calls `startPlayer()`, which checks both and runs `IFrameAPI.createController(element, { uri, width, height }, callback)`. Spotify replaces the `#embed-player` div with its player and hands us a **controller**.
+3. **Starting song:** your most recent stream. If there isn't one, your #1 top track. `setStartingSong()` gives the recent stream priority. If the player has already started on your top track by the time the recent list arrives, it keeps playing that track instead of switching on you.
+4. **Every ▶ button** calls `playInEmbed(uri)`, which runs `controller.loadUri(uri)` then `controller.play()`. A **URI** is Spotify's ID for anything: `spotify:track:...`, `spotify:album:...` or `spotify:artist:...`. That's why the same ▶ works for tracks, albums (plays the album) and artists (plays their top songs).
+
+**How to explain it:** "Each card has its Spotify URI. Pressing ▶ hands that URI to Spotify's embedded player through its iFrame API controller."
+
+**Options we didn't pick:**
+- **Web Playback SDK** (the browser itself becomes the player): Premium only, needs a new streaming permission, much more complex.
+- **Player API remote control** (tells the Spotify app on your phone or computer to play): Premium only, and needs Spotify open on another device.
+
+### Play buttons on cards
+- `createMediaCard()` now takes a `uri`. It wraps the image in `.card-art`, which holds the image, the rank badge (top-left) and a round green ▶ (`createPlayButton()`, bottom-right) on top of each other with `position: absolute`.
+- Each ▶ has an `aria-label` like "Play Album Name" so screen readers know what it plays.
+
+### Tested
+- Ran in the simulated browser (jsdom) with a fake Spotify player script in four cases: normal; no recent streams (player starts on top track #1); old login without the new permission (403 → "log out and back in" message); and Spotify's script loading late.
+- ▶ on tracks, albums and artists loads the right URI and plays.
+- Still needs a real check: actual audio playback can only be tested in your browser.

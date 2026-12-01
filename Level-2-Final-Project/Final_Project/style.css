@@ -21,13 +21,6 @@
   --header-bg: rgba(18, 18, 18, 0.7);
   --shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
 
-  /* Genre chart slice colors (checked for colorblind-safety on the dark card) */
-  --series-1: #3987e5;   /* blue */
-  --series-2: #d95926;   /* orange */
-  --series-3: #199e70;   /* teal */
-  --series-4: #c98500;   /* gold */
-  --series-5: #d55181;   /* pink */
-  --series-other: #5a5a58;
 }
 
 :root[data-theme="light"] {
@@ -45,13 +38,6 @@
   --header-bg: rgba(250, 248, 242, 0.75);
   --shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
 
-  /* Same hues, adjusted for the white card */
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --series-4: #eda100;
-  --series-5: #e87ba4;
-  --series-other: #b5b3ab;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -308,6 +294,10 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
   margin: 0 auto;
   padding: 32px;
   display: grid;          /* every section is one grid row, stacked with equal spacing */
+  /* minmax(0, 1fr) = "the column may shrink to fit the screen".
+     Without it, a grid column grows to fit its widest content - the long row of cards -
+     which made the WHOLE PAGE scroll sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
 }
 
@@ -352,6 +342,108 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
   display: block;
 }
 
+/* ===== Dashboard: Recently Played + Player (the biggest card) =============== */
+
+.listening-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);   /* recent streams left, player right */
+  gap: 32px;
+  padding: 32px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+/* Yellow glow in the card's corner, matching the page background */
+.listening-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 100% 0%, var(--glow-yellow), transparent 50%);
+  pointer-events: none;
+}
+
+.listening-card > * { position: relative; min-width: 0; }   /* above the glow */
+
+.recent-panel h2 { margin: 0 0 12px; font-size: 1.25rem; }
+
+/* The list is as tall as the player and scrolls up/down inside itself */
+.recent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 0 0;
+  max-height: 352px;
+  overflow-y: auto;
+  display: grid;
+  gap: 6px;
+}
+
+.recent-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+
+.recent-item:hover { background: var(--card-hover); }
+
+.recent-item .card-img {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.recent-text {
+  flex: 1;
+  min-width: 0;   /* lets long song names end in "..." instead of pushing the button out */
+}
+
+.recent-item .play-btn { position: static; flex-shrink: 0; }
+
+.recent-message {
+  padding: 16px 8px;
+  color: var(--muted);
+}
+
+.player-panel .eyebrow { margin-bottom: 12px; }
+.player-panel p.small { margin: 10px 0 0; }
+
+/* Shown until Spotify's player replaces it */
+.embed-placeholder {
+  height: 352px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--card-hover);
+  color: var(--muted);
+}
+
+/* The iframe Spotify inserts */
+.player-panel iframe {
+  display: block;
+  border: 0;
+  border-radius: 12px;
+}
+
+/* ===== Dashboard: time range bar ============================================= */
+
+.range-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.range-bar h2 { margin: 0; }
+
 /* Segmented control: three buttons inside one pill */
 .range-toggle {
   display: inline-flex;
@@ -380,129 +472,28 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
   color: #000000;
 }
 
-/* ===== Dashboard: VIBE card (the hero of the dashboard) ===================== */
+/* ===== Dashboard: horizontal scrolling rows ================================= */
 
-.vibe-card {
-  position: relative;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: 1fr 1fr;   /* chart left, vibe result right */
-  gap: 40px;
-  align-items: center;
-  padding: 40px;
+/* Each list (tracks / artists / albums) is its own panel.
+   min-width: 0 lets the panel stay as wide as the page; the row inside it scrolls instead. */
+.row-section {
+  min-width: 0;
+  padding: 20px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 24px;
-  box-shadow: var(--shadow);
+  border-radius: 20px;
 }
-
-/* Yellow glow in the card's corner, matching the page background */
-.vibe-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 100% 0%, var(--glow-yellow), transparent 50%);
-  pointer-events: none;
-}
-
-.vibe-card > * { position: relative; }   /* keep content above the glow */
-
-.vibe-chart-area {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 28px;
-}
-
-/* The donut: a circle whose background (a conic-gradient) is set by drawGenreChart() in app.js.
-   The "hole" is a smaller circle in the card color sitting in the middle. */
-.genre-chart {
-  width: 220px;
-  aspect-ratio: 1;
-  flex-shrink: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--card-hover);
-}
-
-.genre-chart-hole {
-  width: 62%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--card);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.genre-total {
-  font-size: 2.25rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.genre-legend {
-  flex: 1;
-  min-width: 160px;
-  display: grid;
-  gap: 10px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.genre-legend li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.95rem;
-}
-
-.legend-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.legend-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;   /* long genre names end in "..." */
-  white-space: nowrap;
-  text-transform: capitalize;
-}
-
-.legend-value {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;   /* numbers line up */
-}
-
-.vibe-name {
-  margin: 0 0 16px;
-  color: var(--text);
-  font-size: clamp(2.25rem, 5vw, 3.5rem);
-  line-height: 1.05;
-}
-
-.vibe-description {
-  margin: 0 0 16px;
-  font-size: 1.15rem;
-}
-
-/* ===== Dashboard: horizontal scrolling rows ================================= */
 
 .row-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
 }
 
-.row-header h2 { margin: 0; }
+.row-header h2 { margin: 0; font-size: 1.25rem; }
+.row-header p { margin: 2px 0 0; }
 
 .row-arrows {
   display: flex;
@@ -510,11 +501,11 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
 }
 
 .arrow-btn {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: 1px solid var(--border);
-  background: var(--card);
+  background: var(--bg);
   color: var(--text);
   font-size: 1.5rem;
   line-height: 1;
@@ -531,37 +522,79 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
    scroll-snap makes the row stop neatly on a card edge after you swipe/scroll. */
 .scroll-row {
   display: flex;
-  gap: 16px;
-  overflow-x: auto;
+  gap: 12px;
+  overflow-x: auto;           /* only THIS row scrolls sideways */
   scroll-snap-type: x mandatory;
   list-style: none;
   margin: 0;
   padding: 6px 4px 16px;
 }
 
+/* Every card is exactly the same size, whatever the image:
+   - fixed width (140px) that can't grow or shrink
+   - the image box is always a square (aspect-ratio: 1 / 1), and object-fit: cover
+     crops any non-square photo to fill it instead of stretching the card
+   - title and subtitle are always one line (cut off with "...") so heights match */
 .media-card {
   position: relative;
-  flex: 0 0 180px;            /* don't grow, don't shrink, always 180px wide */
+  flex: 0 0 140px;            /* don't grow, don't shrink, always 140px wide */
+  width: 140px;
   scroll-snap-align: start;
-  padding: 12px;
-  background: var(--card);
+  padding: 8px;
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 12px;
   transition: transform 0.2s, background 0.2s;
 }
 
 .media-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
   background: var(--card-hover);
+}
+
+/* .card-art stacks the image, rank badge and play button on top of each other */
+.card-art {
+  position: relative;
+  margin-bottom: 8px;
 }
 
 .media-card .card-img {
   display: block;
   width: 100%;
-  aspect-ratio: 1;
+  height: auto;
+  aspect-ratio: 1 / 1;
   object-fit: cover;
   border-radius: 8px;
-  margin-bottom: 10px;
+}
+
+/* Round green play button. On cards it sits in the image's bottom-right corner. */
+.play-btn {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0 0 0 2px;   /* nudges the ▶ symbol so it looks centered */
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #000000;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s, filter 0.15s;
+}
+
+.play-btn:hover {
+  transform: scale(1.08);
+  filter: brightness(1.1);
+}
+
+.play-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
 .card-img-empty { background: var(--card-hover); }
@@ -570,8 +603,8 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
 
 .rank {
   position: absolute;
-  top: 18px;
-  left: 18px;
+  top: 6px;
+  left: 6px;
   z-index: 1;
   padding: 2px 8px;
   border-radius: 999px;
@@ -589,12 +622,12 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
   text-overflow: ellipsis;
 }
 
-.card-title { font-weight: 700; }
+.card-title { font-weight: 700; font-size: 0.9rem; }
 
 .card-subtitle {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   text-transform: capitalize;
 }
 
@@ -602,9 +635,9 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
 
 .skeleton-img {
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 1 / 1;
   border-radius: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   background: var(--card-hover);
 }
 
@@ -622,15 +655,13 @@ h1 { font-size: 2rem; margin-bottom: 8px; }
   50% { opacity: 0.45; }
 }
 
-.skeleton,
-.genre-chart.loading {
+.skeleton {
   animation: pulse 1.4s ease-in-out infinite;
 }
 
 /* Respect users who turned off animations in their OS settings */
 @media (prefers-reduced-motion: reduce) {
-  .skeleton,
-  .genre-chart.loading { animation: none; }
+  .skeleton { animation: none; }
 }
 
 /* ===== Landing: "session expired" notice ===================================== */
@@ -730,14 +761,17 @@ form button:focus-visible {
 
   .site-header { padding: 12px 20px; }
 
-  /* Dashboard: Vibe card stacks - chart on top, vibe text below */
   .dashboard { padding: 20px; gap: 24px; }
 
-  .vibe-card {
-    grid-template-columns: 1fr;
-    padding: 24px;
+  /* Player on top, recent streams below */
+  .listening-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
     gap: 24px;
   }
+
+  .player-panel { order: -1; }
+  .recent-list { max-height: 300px; }
 }
 
 /* ===== Phone ================================================================ */
@@ -765,11 +799,9 @@ form button:focus-visible {
   .range-toggle { width: 100%; }
   .range-btn { flex: 1; padding: 8px 4px; }
 
-  .genre-chart { width: 180px; margin: 0 auto; }
-  .vibe-chart-area { justify-content: center; }
-
   /* Phones scroll rows by swiping, so the arrow buttons aren't needed */
   .row-arrows { display: none; }
 
-  .media-card { flex-basis: 150px; }
+  .row-section { padding: 16px; }
+  .media-card { flex-basis: 120px; width: 120px; }
 }

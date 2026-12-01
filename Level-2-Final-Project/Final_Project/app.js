@@ -30,7 +30,7 @@ async function handleLogin() {
   "?client_id=" + "de8f112a225c42a38af653787a649cb3" +
   "&redirect_uri=" + encodeURIComponent("https://spotistatss.netlify.app/callback.html") +
   "&response_type=code" +
-  "&scope=" + encodeURIComponent("user-read-private user-read-email user-top-read") +
+  "&scope=" + encodeURIComponent("user-read-private user-read-email user-top-read user-read-recently-played") +
   "&code_challenge_method=S256" +
   "&code_challenge=" + challenge;
 
@@ -217,23 +217,44 @@ function createImageCard(imageUrl, altText) {
   return image;
 }
 
-// One card layout shared by tracks and artists: rank badge, image, title, subtitle
-function createMediaCard(rank, imageUrl, title, subtitle) {
+// A round green ▶ button. Clicking it sends this song/album/artist to the embedded player.
+function createPlayButton(uri, title) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.classList.add("play-btn");
+  button.textContent = "▶";
+  button.setAttribute("aria-label", "Play " + title);
+  button.addEventListener("click", () => playInEmbed(uri));
+  return button;
+}
+
+// One card layout shared by tracks, artists and albums: rank badge, image + play button, title, subtitle.
+// uri is Spotify's ID for the item, e.g. "spotify:track:4uLU6hMCjMI75M1A2tKUQC"
+function createMediaCard(rank, imageUrl, title, subtitle, uri) {
   const li = document.createElement("li");
   li.classList.add("media-card");
+
+  // .card-art holds the image, the rank badge and the play button on top of each other
+  const art = document.createElement("div");
+  art.classList.add("card-art");
+
+  if (imageUrl) {
+    art.appendChild(createImageCard(imageUrl, title));
+  } else {
+    const placeholder = document.createElement("div");
+    placeholder.classList.add("card-img", "card-img-empty");
+    art.appendChild(placeholder);
+  }
 
   const rankBadge = document.createElement("span");
   rankBadge.classList.add("rank");
   rankBadge.textContent = rank;
-  li.appendChild(rankBadge);
+  art.appendChild(rankBadge);
 
-  if (imageUrl) {
-    li.appendChild(createImageCard(imageUrl, title));
-  } else {
-    const placeholder = document.createElement("div");
-    placeholder.classList.add("card-img", "card-img-empty");
-    li.appendChild(placeholder);
+  if (uri) {
+    art.appendChild(createPlayButton(uri, title));
   }
+  li.appendChild(art);
 
   const titleText = document.createElement("p");
   titleText.classList.add("card-title");
@@ -254,7 +275,7 @@ function createTrackCard(track, index) {
   if (track.album.images[0]) {
     imageUrl = track.album.images[0].url;
   }
-  return createMediaCard(index + 1, imageUrl, track.name, track.artists[0].name);
+  return createMediaCard(index + 1, imageUrl, track.name, track.artists[0].name, track.uri);
 }
 
 function createArtistCard(artist, index) {
@@ -263,12 +284,7 @@ function createArtistCard(artist, index) {
     imageUrl = artist.images[0].url;
   }
 
-  let subtitle = "Artist";
-  if (artist.genres && artist.genres.length > 0) {
-    subtitle = artist.genres[0];
-  }
-
-  const card = createMediaCard(index + 1, imageUrl, artist.name, subtitle);
+  const card = createMediaCard(index + 1, imageUrl, artist.name, "Artist", artist.uri);
   card.classList.add("artist-card"); // CSS makes artist photos round
   return card;
 }
@@ -298,268 +314,248 @@ function showSkeletons(containerId, count) {
   }
 }
 
+// Spotify has no "top albums" endpoint, so we work it out from the top 50 tracks:
+// every album gets a count of how many of your top tracks are on it.
+// Most tracks wins. If two albums tie, the one with the higher-ranked track comes first.
+function getTopAlbums(tracks, howMany) {
+  const albums = {}; // { albumId: { album, count, bestRank } }
+
+  tracks.forEach((track, index) => {
+    const id = track.album.id;
+    if (albums[id]) {
+      albums[id].count = albums[id].count + 1;
+    } else {
+      albums[id] = { album: track.album, count: 1, bestRank: index };
+    }
+  });
+
+  const sorted = Object.values(albums).sort((a, b) => {
+    if (b.count !== a.count) {
+      return b.count - a.count;   // more tracks first
+    }
+    return a.bestRank - b.bestRank; // tie: higher-ranked track first
+  });
+
+  return sorted.slice(0, howMany);
+}
+
+function createAlbumCard(entry, index) {
+  const album = entry.album;
+  let imageUrl = null;
+  if (album.images && album.images[0]) {
+    imageUrl = album.images[0].url;
+  }
+
+  let subtitle = entry.count === 1 ? "1 top track" : entry.count + " top tracks";
+  if (album.artists && album.artists[0]) {
+    subtitle = album.artists[0].name + " · " + subtitle;
+  }
+
+  return createMediaCard(index + 1, imageUrl, album.name, subtitle, album.uri);
+}
+
+// Fetches 50 tracks: the first 10 fill Top Tracks, all 50 are used to rank Top Albums.
 async function loadTracks(range = "medium_term") {
   showSkeletons("tracks-list", 6);
+  showSkeletons("albums-list", 6);
   try {
     const token = getToken();
     if (token === null) {
       return;
     }
-    const tracks = await fetchTop(token, "tracks", range, 10);
-    loadList(tracks, "tracks-list", createTrackCard);
+    const tracks = await fetchTop(token, "tracks", range, 50);
+    loadList(tracks.slice(0, 10), "tracks-list", createTrackCard);
+    if (tracks[0]) {
+      setStartingSong(tracks[0].uri, "top");
+    }
+    loadList(getTopAlbums(tracks, 10), "albums-list", createAlbumCard);
   } catch (error) {
     handleApiError(error, "Couldn't load tracks, try again!");
   }
 }
 
-// Fetches 50 artists: all 50 feed the Vibe chart, the first 10 fill the Top Artists row.
 async function loadArtists(range = "medium_term") {
   showSkeletons("artists-list", 6);
-  showVibeLoading();
   try {
     const token = getToken();
     if (token === null) {
       return;
     }
-    const artists = await fetchTop(token, "artists", range, 50);
-    console.log(artists);
-
-    loadList(artists.slice(0, 10), "artists-list", createArtistCard);
-    renderVibe(artists);
+    const artists = await fetchTop(token, "artists", range, 10);
+    loadList(artists, "artists-list", createArtistCard);
   } catch (error) {
-    showVibeError();
     handleApiError(error, "Unable to load artists, try again!");
   }
 }
 
-// Dashboard: VIBE ---------------------------------------------------------------------------------
-// How it works:
-//   1. Count every genre across the user's top 50 artists      -> countGenres()
-//   2. Each genre is matched to a vibe by keywords              -> findVibeForGenre()
-//   3. The vibe with the most matching genres wins              -> pickVibe()
-//   4. The top 5 genres (+ "Other") are drawn as a donut chart  -> drawGenreChart()
-//
-// ORDER MATTERS: a genre goes to the FIRST vibe whose keyword it contains.
-// "pop" is last because it appears inside lots of genre names ("pop punk", "indie pop", "k-pop"),
-// so the more specific vibes get a chance to match first. Indie comes before Headbanger so
-// "indie rock" counts as indie, not rock.
+// Dashboard: Recently Played --------------------------------------------------------------------------
+// GET /me/player/recently-played returns { items: [ { track, played_at }, ... ] }
+// It needs the "user-read-recently-played" permission (added to handleLogin's scope list).
 
-const VIBES = [
-  {
-    name: "Latin Heat",
-    keywords: ["reggaeton", "latin", "salsa", "bachata", "cumbia", "corrido", "mexican", "urbano"],
-    description: "Your playlist has rhythm in its bones. You're the reason the party starts dancing.",
-  },
-  {
-    name: "Country Roads",
-    keywords: ["country", "americana", "bluegrass"],
-    description: "Windows down, boots on. You like songs that tell a real story.",
-  },
-  {
-    name: "Indie Dreamer",
-    keywords: ["indie", "bedroom", "shoegaze", "dream"],
-    description: "You found them before they were famous. Moody, creative, and a little nostalgic.",
-  },
-  {
-    name: "Headbanger",
-    keywords: ["metal", "punk", "rock", "grunge", "hardcore", "emo", "screamo"],
-    description: "Loud guitars, big drums, and zero apologies. Your music hits hard.",
-  },
-  {
-    name: "Hype Mode",
-    keywords: ["hip hop", "rap", "trap", "drill", "grime"],
-    description: "Bars on bars. You listen to music that makes you feel unstoppable.",
-  },
-  {
-    name: "Smooth Operator",
-    keywords: ["r&b", "soul", "funk", "jazz", "motown"],
-    description: "Silky vocals and late-night grooves. Your taste is effortlessly smooth.",
-  },
-  {
-    name: "Night Owl",
-    keywords: ["edm", "house", "techno", "electronic", "dubstep", "drum and bass", "trance", "electro"],
-    description: "Built for the dance floor at 2am. You live for the drop.",
-  },
-  {
-    name: "Chill Mode",
-    keywords: ["lo-fi", "lofi", "ambient", "acoustic", "chill", "folk", "singer-songwriter"],
-    description: "Calm, cozy, and focused. Your music is a deep breath.",
-  },
-  {
-    name: "Main Character",
-    keywords: ["pop", "dance"],
-    description: "Big hooks and bigger feelings. Every song is the soundtrack to your movie.",
-  },
-];
+async function fetchRecentlyPlayed(token) {
+  const res = await axios.get("https://api.spotify.com/v1/me/player/recently-played?limit=20",
+    {headers: {Authorization: `Bearer ${token}`}});
+  return res.data.items;
+}
 
-// Used when genres exist but none match a keyword above
-const FALLBACK_VIBE = {
-  name: "Genre Explorer",
-  description: "Your taste doesn't fit in a box. You listen to a little bit of everything.",
-};
+// Turns a date like "2026-12-01T18:04:00Z" into "12 min ago" / "3 hr ago" / "2 days ago"
+function timeAgo(dateString) {
+  const minutes = Math.floor((Date.now() - new Date(dateString).getTime()) / 60000);
+  if (minutes < 1) {
+    return "just now";
+  } else if (minutes < 60) {
+    return minutes + " min ago";
+  } else if (minutes < 60 * 24) {
+    return Math.floor(minutes / 60) + " hr ago";
+  } else {
+    const days = Math.floor(minutes / (60 * 24));
+    return days === 1 ? "1 day ago" : days + " days ago";
+  }
+}
 
-// Returns an object like { "indie pop": 7, "bedroom pop": 3, ... }
-function countGenres(artists) {
-  const counts = {};
-  artists.forEach((artist) => {
-    const genres = artist.genres || [];
-    genres.forEach((genre) => {
-      if (counts[genre]) {
-        counts[genre] = counts[genre] + 1;
-      } else {
-        counts[genre] = 1;
-      }
+function createRecentItem(item) {
+  const track = item.track;
+  const li = document.createElement("li");
+  li.classList.add("recent-item");
+
+  if (track.album.images[0]) {
+    // the last image in the list is the smallest one - perfect for a small row
+    const images = track.album.images;
+    li.appendChild(createImageCard(images[images.length - 1].url, track.album.name));
+  } else {
+    const placeholder = document.createElement("div");
+    placeholder.classList.add("card-img", "card-img-empty");
+    li.appendChild(placeholder);
+  }
+
+  const text = document.createElement("div");
+  text.classList.add("recent-text");
+
+  const title = document.createElement("p");
+  title.classList.add("card-title");
+  title.textContent = track.name;
+  title.title = track.name;
+
+  const subtitle = document.createElement("p");
+  subtitle.classList.add("card-subtitle");
+  subtitle.textContent = track.artists[0].name + " · " + timeAgo(item.played_at);
+
+  text.appendChild(title);
+  text.appendChild(subtitle);
+  li.appendChild(text);
+  li.appendChild(createPlayButton(track.uri, track.name));
+  return li;
+}
+
+function showRecentMessage(message) {
+  const list = document.getElementById("recent-list");
+  list.textContent = "";
+  const li = document.createElement("li");
+  li.classList.add("recent-message");
+  li.textContent = message;
+  list.appendChild(li);
+}
+
+async function loadRecentlyPlayed() {
+  const list = document.getElementById("recent-list");
+  showRecentMessage("Loading your recent streams...");
+  try {
+    const token = getToken();
+    if (token === null) {
+      return;
+    }
+    const items = await fetchRecentlyPlayed(token);
+
+    if (items.length === 0) {
+      showRecentMessage("No recent streams yet. Go play something on Spotify!");
+      return;
+    }
+
+    list.textContent = "";
+    items.forEach((item) => {
+      list.appendChild(createRecentItem(item));
     });
-  });
-  return counts;
-}
 
-// .find() returns the first vibe where .some() keyword is inside the genre name (or undefined)
-function findVibeForGenre(genre) {
-  return VIBES.find((vibe) => {
-    return vibe.keywords.some((keyword) => genre.includes(keyword));
-  });
-}
-
-function pickVibe(genreCounts) {
-  const scores = {};
-
-  Object.keys(genreCounts).forEach((genre) => {
-    const vibe = findVibeForGenre(genre);
-    if (vibe) {
-      scores[vibe.name] = (scores[vibe.name] || 0) + genreCounts[genre];
+    // The most recent stream is the player's starting song
+    setStartingSong(items[0].track.uri, "recent");
+  } catch (error) {
+    // 403 = this login doesn't have the new "recently played" permission yet
+    if (error.response && error.response.status === 403) {
+      console.log(error);
+      showRecentMessage("Log out and log back in to see your recent streams.");
+      return;
     }
-  });
-
-  let bestVibe = FALLBACK_VIBE;
-  let bestScore = 0;
-  VIBES.forEach((vibe) => {
-    if (scores[vibe.name] > bestScore) {
-      bestVibe = vibe;
-      bestScore = scores[vibe.name];
-    }
-  });
-  return bestVibe;
-}
-
-// Turns the counts into chart slices: top `howMany` genres + one "Other" slice for the rest
-function getTopGenres(genreCounts, howMany) {
-  const sorted = Object.keys(genreCounts).sort((a, b) => genreCounts[b] - genreCounts[a]);
-
-  const slices = sorted.slice(0, howMany).map((genre) => {
-    return { label: genre, count: genreCounts[genre] };
-  });
-
-  let otherCount = 0;
-  sorted.slice(howMany).forEach((genre) => {
-    otherCount = otherCount + genreCounts[genre];
-  });
-  if (otherCount > 0) {
-    slices.push({ label: "Other", count: otherCount });
+    showRecentMessage("Couldn't load your recent streams.");
+    handleApiError(error, "Couldn't load recent streams, try again!");
   }
-  return slices;
 }
 
-function getSliceColor(slice, index) {
-  if (slice.label === "Other") {
-    return "var(--series-other)";
+// Dashboard: Embedded Spotify player ------------------------------------------------------------------
+// Uses Spotify's iFrame API (https://developer.spotify.com/documentation/embeds/references/iframe-api).
+// Two things have to be ready before the player can be created:
+//   1. Spotify's script has loaded (it calls window.onSpotifyIframeApiReady)
+//   2. we know which song to start on (from Recently Played, or Top Tracks as a backup)
+// Whichever finishes second calls startPlayer().
+
+let spotifyIFrameAPI = null;   // Spotify's API object, once its script loads
+let embedController = null;    // the player itself, once it's created
+let startingUri = null;        // the song the player starts on
+let startingSource = null;     // "recent" or "top" - recent always wins
+
+function setStartingSong(uri, source) {
+  if (embedController) {
+    return; // the player already exists, don't change the song on the user
   }
-  return `var(--series-${index + 1})`; // --series-1 ... --series-5 are defined in style.css
+  if (startingSource === "recent" && source === "top") {
+    return; // a recent stream is a better starting song than a top track
+  }
+  startingUri = uri;
+  startingSource = source;
+  startPlayer();
 }
 
-// The donut is ONE div with a conic-gradient background: colors laid out around a circle.
-// Each slice gets a start% and end%. A thin strip of the card color between slices makes the gaps.
-function drawGenreChart(slices) {
-  const chart = document.getElementById("genre-chart");
-  const total = slices.reduce((sum, slice) => sum + slice.count, 0);
-  const gap = slices.length > 1 ? 0.6 : 0;
-
-  let start = 0;
-  const stops = [];
-  slices.forEach((slice, index) => {
-    const end = start + (slice.count / total) * 100;
-    stops.push(`${getSliceColor(slice, index)} ${start}% ${end - gap}%`);
-    stops.push(`var(--card) ${end - gap}% ${end}%`);
-    start = end;
-  });
-
-  chart.style.background = `conic-gradient(${stops.join(", ")})`;
-
-  // Screen readers can't "see" a gradient, so describe the chart in words
-  const description = slices.map((slice) => `${slice.label} ${Math.round((slice.count / total) * 100)}%`);
-  chart.setAttribute("aria-label", "Top genres: " + description.join(", "));
-}
-
-function drawGenreLegend(slices) {
-  const legend = document.getElementById("genre-legend");
-  legend.textContent = "";
-  const total = slices.reduce((sum, slice) => sum + slice.count, 0);
-
-  slices.forEach((slice, index) => {
-    const li = document.createElement("li");
-
-    const swatch = document.createElement("span");
-    swatch.classList.add("legend-swatch");
-    swatch.style.background = getSliceColor(slice, index);
-
-    const label = document.createElement("span");
-    label.classList.add("legend-label");
-    label.textContent = slice.label;
-    label.title = slice.label;
-
-    const value = document.createElement("span");
-    value.classList.add("legend-value");
-    value.textContent = Math.round((slice.count / total) * 100) + "%";
-
-    li.appendChild(swatch);
-    li.appendChild(label);
-    li.appendChild(value);
-    legend.appendChild(li);
+function startPlayer() {
+  if (!spotifyIFrameAPI || !startingUri || embedController) {
+    return; // not ready yet, or already started
+  }
+  const element = document.getElementById("embed-player");
+  const options = { uri: startingUri, width: "100%", height: 352 };
+  spotifyIFrameAPI.createController(element, options, (controller) => {
+    embedController = controller;
   });
 }
 
-function showVibeLoading() {
-  document.getElementById("genre-chart").classList.add("loading");
-  document.getElementById("genre-chart").style.background = "";
-  document.getElementById("genre-legend").textContent = "";
-  document.getElementById("genre-total").textContent = "–";
-  document.getElementById("vibe-name").textContent = "Reading your vibe...";
-  document.getElementById("vibe-description").textContent = "";
-}
-
-function showVibeError() {
-  document.getElementById("genre-chart").classList.remove("loading");
-  document.getElementById("vibe-name").textContent = "Vibe unavailable";
-  document.getElementById("vibe-description").textContent = "We couldn't load your artists. Try refreshing the page.";
-}
-
-function renderVibe(artists) {
-  const genreCounts = countGenres(artists);
-  const genreTotal = Object.keys(genreCounts).length;
-
-  document.getElementById("genre-chart").classList.remove("loading");
-  document.getElementById("genre-total").textContent = genreTotal;
-
-  // Spotify sometimes sends artists with empty genre lists
-  if (genreTotal === 0) {
-    document.getElementById("vibe-name").textContent = "Vibe unavailable";
-    document.getElementById("vibe-description").textContent =
-      "Spotify didn't send any genre info for your top artists, so we can't read your vibe yet.";
-    return;
+// Called by every ▶ button
+function playInEmbed(uri) {
+  if (embedController) {
+    embedController.loadUri(uri);
+    embedController.play();
+  } else {
+    // player isn't created yet - start it on this song instead
+    startingUri = uri;
+    startingSource = "recent";
+    startPlayer();
   }
+  // bring the player into view (useful on phones, where it's above the panels)
+  document.querySelector(".player-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
 
-  const slices = getTopGenres(genreCounts, 5);
-  drawGenreChart(slices);
-  drawGenreLegend(slices);
-
-  const vibe = pickVibe(genreCounts);
-  document.getElementById("vibe-name").textContent = vibe.name;
-  document.getElementById("vibe-description").textContent = vibe.description;
+// Spotify's script calls this function by name when it's ready.
+// We define the function FIRST, then add the script, so the function is guaranteed to exist.
+function loadSpotifyEmbedScript() {
+  window.onSpotifyIframeApiReady = (IFrameAPI) => {
+    spotifyIFrameAPI = IFrameAPI;
+    startPlayer();
+  };
+  const script = document.createElement("script");
+  script.src = "https://open.spotify.com/embed/iframe-api/v1";
+  script.async = true;
+  document.body.appendChild(script);
 }
 
 // Dashboard: controls --------------------------------------------------------------------------------
 
-// One time-range switch for the whole page. Clicking a range reloads tracks, artists and the vibe.
+// One time-range switch for the whole page. Clicking a range reloads tracks, albums and artists.
 function setUpRangeToggle() {
   const rangeButtons = document.querySelectorAll(".range-btn");
 
@@ -591,7 +587,9 @@ function setUpScrollArrows() {
 
 function intializeDashboard() {
   if (document.querySelector(".dashboard")) {
+    loadSpotifyEmbedScript();
     loadProfile();
+    loadRecentlyPlayed();
     loadTracks();
     loadArtists();
     setUpRangeToggle();
