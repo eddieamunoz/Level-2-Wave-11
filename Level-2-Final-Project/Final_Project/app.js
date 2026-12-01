@@ -37,10 +37,13 @@ async function handleLogin() {
   window.location.href = url
 
 }
-const loginBtn = document.getElementById("login-btn");
-if (loginBtn) {
-  document.getElementById("login-btn").addEventListener("click", handleLogin);
-}
+// The landing page has TWO login buttons (nav bar + hero), so we use a class
+// instead of an id and attach the same click handler to each one.
+// On pages with no login buttons, querySelectorAll returns an empty list and nothing happens.
+const loginButtons = document.querySelectorAll(".login-btn");
+loginButtons.forEach((btn) => {
+  btn.addEventListener("click", handleLogin);
+});
 
 // Objects for API Usage ----------------------------------------------------------------
 
@@ -179,8 +182,8 @@ async function loadProfile() {
   }
 }
 
-async function fetchTop(token, type) {
-  const res = await axios.get(`https://api.spotify.com/v1/me/top/${type}?limit=10`,
+async function fetchTop(token, type, range = 'medium_term') {
+  const res = await axios.get(`https://api.spotify.com/v1/me/top/${type}?limit=10&time_range=${range}`,
     {headers: {Authorization: `Bearer ${token}`}});
 
     return res.data.items;
@@ -234,10 +237,10 @@ function loadList(items, containerId, createCard) {
   });
 }
 
-async function loadTracks() {
+async function loadTracks(range = "medium_term") {
   try {
     const token = getToken();
-    const tracks = await fetchTop(token, "tracks");
+    const tracks = await fetchTop(token, "tracks", range);
     loadList(tracks, "tracks-list", createTrackCard)
   } catch (error) {
     console.log("couldn't load tracks... Try again.")
@@ -245,10 +248,10 @@ async function loadTracks() {
   }
 }
 
-async function loadArtists() {
+async function loadArtists(range = "medium_term") {
   try {
     const token = getToken();
-    const artists = await fetchTop(token, "artists");
+    const artists = await fetchTop(token, "artists", range);
     loadList(artists, "artists-list", createArtistCard)
 
   } catch (error) {
@@ -256,6 +259,31 @@ async function loadArtists() {
     showStatus("Unable to load Artists... Try again!")
   }
 }
+
+function setUpRangeToggle() {
+  const rangeButtons = document.querySelectorAll(".range-btn");
+
+      rangeButtons.forEach((rangeBtn) => {
+        rangeBtn.addEventListener("click", () => {
+        const type = rangeBtn.parentElement.dataset.type;
+        const range = rangeBtn.dataset.range;
+
+        if (type === "tracks") {
+          loadTracks(range);
+        } else {
+          loadArtists(range);
+        }
+      
+        rangeButtons.parentElement.querySelectorAll(".range-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn === rangeButtons);
+      })
+    });
+  });
+}
+
+
+
+
 function intializeDashboard() {
   if (document.getElementById("profile")) {
     loadProfile();
@@ -263,6 +291,7 @@ function intializeDashboard() {
     loadArtists();
     setUpNav();
     setUpContactForm();
+    setUpRangeToggle();
   }
 }
 
@@ -347,4 +376,70 @@ function contactSubmit(event){
 function setUpContactForm() {
   document.getElementById("contact-form").addEventListener("submit", contactSubmit)
 }
+
+// Light / Dark mode toggle -------------------------------------------------------------------------
+// theme.js already picked the starting theme. These functions handle clicks on the toggle.
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;   // <html data-theme="light"> or "dark"
+  localStorage.setItem("theme", theme);            // remember it for next visit / other pages
+
+  const toggle = document.querySelector(".theme-toggle");
+  // aria-checked="true" means dark mode is ON. The CSS slides the knob based on this attribute.
+  toggle.setAttribute("aria-checked", theme === "dark");
+}
+
+function setUpThemeToggle() {
+  const toggle = document.querySelector(".theme-toggle");
+  if (!toggle) {
+    return; // this page has no toggle (e.g. callback.html)
+  }
+
+  // Make the knob match the theme theme.js picked on load
+  toggle.setAttribute("aria-checked", document.documentElement.dataset.theme === "dark");
+
+  toggle.addEventListener("click", () => {
+    const current = document.documentElement.dataset.theme;
+    if (current === "dark") {
+      setTheme("light");
+    } else {
+      setTheme("dark");
+    }
+  });
+}
+
+// Landing page feedback pop-up ----------------------------------------------------------------------
+// The pop-up is a <dialog> element. showModal() opens it on top of the page, close() hides it.
+// The form inside reuses setUpContactForm/contactSubmit/validateMessage/saveMessages from above.
+
+function setUpFeedbackDialog() {
+  const dialog = document.getElementById("feedback-dialog");
+
+  document.getElementById("feedback-btn").addEventListener("click", () => {
+    document.getElementById("contact-feedback").textContent = ""; // clear old success/error message
+    dialog.showModal();
+  });
+
+  document.getElementById("close-feedback").addEventListener("click", () => {
+    dialog.close();
+  });
+
+  // Clicking the dark area outside the pop-up closes it.
+  // When you click the backdrop, the event target is the <dialog> itself, not something inside it.
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) {
+      dialog.close();
+    }
+  });
+}
+
+function initializeLanding() {
+  if (document.getElementById("feedback-dialog")) {
+    setUpFeedbackDialog();
+    setUpContactForm();
+  }
+}
+
+setUpThemeToggle();
+initializeLanding();
 intializeDashboard();

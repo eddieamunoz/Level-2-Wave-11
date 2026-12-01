@@ -4,12 +4,83 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>SpotiStats</title>
+        <!-- theme.js runs before the page is drawn so the right theme shows immediately -->
+        <script src="theme.js"></script>
         <link rel="stylesheet" href="style.css">
     </head>
     <body>
-        <h1>SpotiStats</h1>
-        <p>View Your Favorite Artists, Tracks and Albums</p>
-        <button id="login-btn">Login with Spotify</button>
+        <!-- Top nav bar: logo + feedback on the left, theme toggle + login on the right -->
+        <header class="site-header">
+            <div class="header-left">
+                <a href="index.html" class="logo">
+                    <!-- Swap this src for your Canva logo later, e.g. assets/logo.png -->
+                    <img src="assets/logo-placeholder.svg" alt="" width="36" height="36">
+                    <span>Spoti<span class="logo-accent">Stats</span></span>
+                </a>
+                <button type="button" id="feedback-btn" class="ghost-btn">Feedback</button>
+            </div>
+
+            <div class="header-right">
+                <!-- role="switch" + aria-checked tells screen readers this is an on/off toggle -->
+                <button type="button" class="theme-toggle" role="switch" aria-checked="true" aria-label="Dark mode">
+                    <span class="theme-icon" aria-hidden="true">☀</span>
+                    <span class="theme-icon" aria-hidden="true">☾</span>
+                    <span class="theme-toggle-knob"></span>
+                </button>
+                <button type="button" class="login-btn">Login with Spotify</button>
+            </div>
+        </header>
+
+        <!-- Hero section: the first thing visitors see. Screenshot on the left, headline on the right -->
+        <main class="hero">
+            <div class="hero-image">
+                <img src="Screenshots/Spotistats_Tracks.png" alt="SpotiStats dashboard showing a list of top tracks with album art">
+            </div>
+
+            <div class="hero-text">
+                <p class="eyebrow">Your listening, decoded</p>
+                <h1>See your Spotify stats and <span class="highlight">story</span></h1>
+                <p class="hero-tagline">
+                    Log in with Spotify to see your profile, top tracks, and top artists
+                    from the last 4 weeks, 6 months, or all time.
+                </p>
+
+                <ul class="hero-features">
+                    <li>Top 10 tracks</li>
+                    <li>Top 10 artists</li>
+                    <li>3 time ranges</li>
+                </ul>
+
+                <button type="button" class="login-btn large">Login with Spotify</button>
+                <p class="hero-note">Uses Spotify's secure login. SpotiStats never sees your password.</p>
+            </div>
+        </main>
+
+        <!-- Feedback pop-up. <dialog> is a built-in HTML pop-up element.
+             The form uses the same IDs as the dashboard contact form,
+             so the same JavaScript functions work on both pages. -->
+        <dialog id="feedback-dialog" class="feedback-dialog">
+          <!-- .dialog-body holds the padding, so clicks inside the box never land on <dialog> itself -->
+          <div class="dialog-body">
+            <div class="dialog-header">
+                <h2>Send Feedback</h2>
+                <button type="button" id="close-feedback" class="close-btn" aria-label="Close feedback form">&times;</button>
+            </div>
+            <form id="contact-form" novalidate>
+                <label for="contact-name">Name</label>
+                <input type="text" id="contact-name">
+
+                <label for="contact-email">Email</label>
+                <input type="email" id="contact-email">
+
+                <label for="contact-message">Message</label>
+                <textarea id="contact-message" rows="4"></textarea>
+
+                <button type="submit">Send</button>
+                <p id="contact-feedback"></p>
+            </form>
+          </div>
+        </dialog>
 
         <script src="app.js"></script>
     </body>

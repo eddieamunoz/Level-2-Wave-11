@@ -4,10 +4,19 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>My Spotify Profile</title>
+        <script src="theme.js"></script>
         <link rel="stylesheet" href="style.css">
     </head>
     <body>
-        <h1>Your Dashboard</h1>
+        <div class="container">
+        <div class="dashboard-header">
+            <h1>Your Dashboard</h1>
+            <button type="button" class="theme-toggle" role="switch" aria-checked="true" aria-label="Dark mode">
+                <span class="theme-icon" aria-hidden="true">☀</span>
+                <span class="theme-icon" aria-hidden="true">☾</span>
+                <span class="theme-toggle-knob"></span>
+            </button>
+        </div>
         <nav>
             <button class="nav-btn active" data-section="profile">Profile</button>
             <button class="nav-btn" data-section="tracks">Tracks</button>
@@ -27,11 +36,21 @@
         </section>
         <section id="tracks" class="page-section hidden">
             <h2>Top Tracks</h2>
+                <div class="range-toggle" data-type="tracks">
+                    <button class="range-btn" data-range="short_term">4 Weeks</button>
+                    <button class="range-btn active" data-range="medium_term">6 Months</button>
+                    <button class="range-btn" data-range="long_term">All Time</button>
+                </div>
             <ol id="tracks-list"></ol>
         </section>
 
         <section id="artists" class="page-section hidden">
             <h2>Top Artists</h2>
+            <div class="range-toggle" data-type="artists">
+                <button class="range-btn" data-range="short_term">4 Weeks</button>
+                <button class="range-btn active" data-range="medium_term">6 Months</button>
+                <button class="range-btn" data-range="long_term">All Time</button>
+            </div>
             <ol id="artists-list"></ol>
         </section>
 
@@ -51,6 +70,7 @@
             <p id="contact-feedback"></p>
         </form>
         </section>
+        </div>
 
         <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
         <script src="app.js" defer></script>
